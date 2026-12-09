@@ -9,6 +9,7 @@ import {
   doc,
   getDocFromServer,
   getFirestore,
+  initializeFirestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -23,7 +24,18 @@ export const WORKSPACE_SCOPES = [
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 const dbId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
-export const db = dbId ? getFirestore(app, dbId) : getFirestore(app);
+
+function initFirestoreDb() {
+  try {
+    return dbId
+      ? initializeFirestore(app, { experimentalForceLongPolling: true }, dbId)
+      : initializeFirestore(app, { experimentalForceLongPolling: true });
+  } catch {
+    return dbId ? getFirestore(app, dbId) : getFirestore(app);
+  }
+}
+
+export const db = initFirestoreDb();
 export const auth = getAuth(app);
 
 // Secondary isolated Auth instance solely for connecting a Google Account as a data source
