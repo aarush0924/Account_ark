@@ -1,0 +1,204 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidRetention(val) {
+      return val in ['30_days', '90_days', '1_year', 'permanent'];
+    }
+
+    function isValidServiceList(services) {
+      return services is list
+        && services.size() <= 8
+        && (services.size() == 0 || (services[0] is string && services[0].size() <= 32))
+        && services.hasOnly(['gmail', 'drive', 'photos', 'contacts', 'calendar', 'youtube', 'maps', 'chrome']);
+    }
+
+    function isValidUserDoc(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'recoveryCodeHash', 'recoveryCodeConfirmed',
+          'retentionPeriod', 'dailyBackupEnabled', 'selectedServices',
+          'connectedGoogleEmail', 'connectedGoogleName', 'googleConnected',
+          'lastBackupAt', 'nextBackupAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'recoveryCodeHash', 'recoveryCodeConfirmed',
+          'retentionPeriod', 'dailyBackupEnabled', 'selectedServices',
+          'connectedGoogleEmail', 'connectedGoogleName', 'googleConnected',
+          'lastBackupAt', 'nextBackupAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 256
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.recoveryCodeHash is string && data.recoveryCodeHash.size() <= 256
+        && data.recoveryCodeConfirmed is bool
+        && isValidRetention(data.retentionPeriod)
+        && data.dailyBackupEnabled is bool
+        && isValidServiceList(data.selectedServices)
+        && data.connectedGoogleEmail is string && data.connectedGoogleEmail.size() <= 256
+        && data.connectedGoogleName is string && data.connectedGoogleName.size() <= 120
+        && data.googleConnected is bool
+        && data.lastBackupAt is string && data.lastBackupAt.size() <= 64
+        && data.nextBackupAt is string && data.nextBackupAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVaultItem(data, userId, itemId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'sourceService', 'itemType', 'sizeBytes', 'itemDate',
+          'backupRunId', 'isDemoData', 'algorithm', 'keyVersion',
+          'ciphertext', 'iv', 'authTag', 'checksum', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'sourceService', 'itemType', 'sizeBytes', 'itemDate',
+          'backupRunId', 'isDemoData', 'algorithm', 'keyVersion',
+          'ciphertext', 'iv', 'authTag', 'checksum', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == itemId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.sourceService in ['gmail', 'drive', 'photos', 'contacts', 'calendar', 'youtube', 'maps', 'chrome']
+        && data.itemType in ['email', 'file', 'contact', 'event', 'photo', 'video', 'location', 'bookmark']
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 104857600
+        && data.itemDate is string && data.itemDate.size() <= 64
+        && isValidId(data.backupRunId)
+        && data.isDemoData is bool
+        && data.algorithm == 'aes-256-gcm'
+        && data.keyVersion is number && data.keyVersion >= 1 && data.keyVersion <= 100
+        && data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 65536
+        && data.iv is string && data.iv.size() >= 8 && data.iv.size() <= 64
+        && data.authTag is string && data.authTag.size() >= 8 && data.authTag.size() <= 64
+        && data.checksum is string && data.checksum.size() >= 16 && data.checksum.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBackupRun(data, userId, runId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'itemCount', 'totalSizeBytes', 'status',
+          'servicesBackedUp', 'mode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'itemCount', 'totalSizeBytes', 'status',
+          'servicesBackedUp', 'mode', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == runId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 100000
+        && data.totalSizeBytes is number && data.totalSizeBytes >= 0
+        && data.status in ['completed', 'partial', 'failed']
+        && isValidServiceList(data.servicesBackedUp)
+        && data.mode in ['manual', 'scheduled', 'demo']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSecurityLog(data, userId, logId) {
+      return data.keys().hasAll(['id', 'ownerId', 'action', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'action', 'summary', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == logId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 64
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 256
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserDoc(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserDoc(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['recoveryCodeHash', 'recoveryCodeConfirmed', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['retentionPeriod', 'dailyBackupEnabled', 'selectedServices', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['connectedGoogleEmail', 'connectedGoogleName', 'googleConnected', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastBackupAt', 'nextBackupAt', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        );
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /vaultItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidVaultItem(incoming(), userId, itemId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidVaultItem(incoming(), userId, itemId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sizeBytes', 'itemDate', 'backupRunId', 'ciphertext', 'iv', 'authTag', 'checksum'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+      }
+
+      match /backupRuns/{runId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(runId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(runId)
+          && isValidBackupRun(incoming(), userId, runId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(runId);
+      }
+
+      match /securityLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidSecurityLog(incoming(), userId, logId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+    }
+  }
+}

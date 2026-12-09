@@ -1,0 +1,315 @@
+{
+  "entities": {
+    "VaultUser": {
+      "title": "VaultUser",
+      "description": "Independent AccountArk user profile, recovery verification hash, and backup configuration.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 256,
+          "description": "AccountArk independent email address."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "AccountArk owner display name."
+        },
+        "recoveryCodeHash": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Server-generated scrypt salt:hash of the one-time recovery code."
+        },
+        "recoveryCodeConfirmed": {
+          "type": "boolean",
+          "description": "Whether the owner confirmed downloading the recovery code."
+        },
+        "retentionPeriod": {
+          "type": "string",
+          "enum": ["30_days", "90_days", "1_year", "permanent"],
+          "description": "Backup retention policy."
+        },
+        "dailyBackupEnabled": {
+          "type": "boolean",
+          "description": "Whether scheduled daily incremental backup preference is enabled."
+        },
+        "selectedServices": {
+          "type": "array",
+          "description": "Up to 8 enabled Google ecosystem service keys."
+        },
+        "connectedGoogleEmail": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Connected Google Account email or empty string."
+        },
+        "connectedGoogleName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Connected Google Account display name or empty string."
+        },
+        "googleConnected": {
+          "type": "boolean",
+          "description": "Whether a live Google connection is linked."
+        },
+        "lastBackupAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of last completed backup or empty string."
+        },
+        "nextBackupAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of next scheduled backup or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "recoveryCodeHash",
+        "recoveryCodeConfirmed",
+        "retentionPeriod",
+        "dailyBackupEnabled",
+        "selectedServices",
+        "connectedGoogleEmail",
+        "connectedGoogleName",
+        "googleConnected",
+        "lastBackupAt",
+        "nextBackupAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaultItem": {
+      "title": "VaultItem",
+      "description": "Server-encrypted AES-256-GCM backup record belonging strictly to one AccountArk owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique record identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching parent user document."
+        },
+        "service": {
+          "type": "string",
+          "enum": ["gmail", "drive", "photos", "contacts", "calendar", "youtube", "maps", "chrome"],
+          "description": "Source Google service."
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["email", "file", "contact", "event", "photo", "video", "location", "bookmark"],
+          "description": "Normalized backup record type."
+        },
+        "sizeBytes": {
+          "type": "number",
+          "description": "Normalized payload size in bytes."
+        },
+        "itemDate": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Original item ISO timestamp."
+        },
+        "backupRunId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Associated backup run ID."
+        },
+        "isDemoData": {
+          "type": "boolean",
+          "description": "Whether record originated from a simulated demo connector."
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": ["aes-256-gcm"],
+          "description": "Cipher algorithm used."
+        },
+        "keyVersion": {
+          "type": "number",
+          "description": "Key derivation version."
+        },
+        "ciphertext": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Base64-encoded AES-256-GCM encrypted payload."
+        },
+        "iv": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Base64-encoded 96-bit unique IV."
+        },
+        "authTag": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Base64-encoded GCM authentication tag."
+        },
+        "checksum": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "SHA-256 integrity digest of ciphertext."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "sourceService",
+        "itemType",
+        "sizeBytes",
+        "itemDate",
+        "backupRunId",
+        "isDemoData",
+        "algorithm",
+        "keyVersion",
+        "ciphertext",
+        "iv",
+        "authTag",
+        "checksum",
+        "createdAt"
+      ]
+    },
+    "BackupRun": {
+      "title": "BackupRun",
+      "description": "Immutable log of an AccountArk backup execution.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Backup run identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "itemCount": {
+          "type": "number",
+          "description": "Total items archived in this run."
+        },
+        "totalSizeBytes": {
+          "type": "number",
+          "description": "Total byte volume archived."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "partial", "failed"],
+          "description": "Outcome status."
+        },
+        "servicesBackedUp": {
+          "type": "array",
+          "description": "List of service keys processed."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["manual", "scheduled", "demo"],
+          "description": "Backup trigger type."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "itemCount",
+        "totalSizeBytes",
+        "status",
+        "servicesBackedUp",
+        "mode",
+        "createdAt"
+      ]
+    },
+    "SecurityLog": {
+      "title": "SecurityLog",
+      "description": "Immutable per-user security audit event.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Event ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Event action identifier."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Safe summary with zero PII or decrypted secrets."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "action",
+        "summary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/VaultUser" },
+      "description": "Private AccountArk vault owner profile and settings."
+    },
+    "/users/{userId}/vaultItems/{itemId}": {
+      "schema": { "$ref": "#/entities/VaultItem" },
+      "description": "Encrypted backup records isolated per AccountArk user."
+    },
+    "/users/{userId}/backupRuns/{runId}": {
+      "schema": { "$ref": "#/entities/BackupRun" },
+      "description": "Immutable backup execution records isolated per AccountArk user."
+    },
+    "/users/{userId}/securityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityLog" },
+      "description": "Immutable security audit trail isolated per AccountArk user."
+    }
+  }
+}

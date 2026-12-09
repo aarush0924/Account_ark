@@ -1,0 +1,6 @@
+{
+  "name": "AccountArk",
+  "description": "Independent encrypted digital vault that protects your Google Account data—emails, documents, contacts, calendar events, and personal history—even if your account is lost or suspended.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
